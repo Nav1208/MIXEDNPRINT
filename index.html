@@ -585,6 +585,52 @@
             const date = order.createdAt?.toDate().toLocaleString() || 'N/A';
             const statusClass = `status-${order.orderStatus?.toLowerCase() || 'pending'}`;
             
+            // Fetch items from subcollection
+            let itemsHtml = '';
+            try {
+                const itemsRef = window.firestoreCollection(window.firebaseDB, 'orders', orderId, 'items');
+                const itemsSnapshot = await window.firestoreGetDocs(itemsRef);
+                
+                if (!itemsSnapshot.empty) {
+                    itemsHtml = `
+                        <div class="mb-4">
+                            <div class="text-sm text-gray-600 mb-2">Order Items</div>
+                            <div class="space-y-2">
+                    `;
+                    
+                    itemsSnapshot.forEach((doc) => {
+                        const item = doc.data();
+                        itemsHtml += `
+                            <div class="p-3 bg-gray-50 rounded-lg">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <div class="font-semibold text-gray-800">${item.paperType || 'N/A'}</div>
+                                        <div class="text-sm text-gray-600">Size: ${item.size || 'N/A'}</div>
+                                        <div class="text-sm text-gray-600">Quantity: ${item.quantity || 0}</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="font-bold text-green-600">₱${(item.price || 0).toLocaleString()}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    itemsHtml += `
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching items:', error);
+                itemsHtml = `
+                    <div class="mb-4">
+                        <div class="text-sm text-gray-600">Order Items</div>
+                        <div class="text-sm text-gray-500 italic">Unable to load items</div>
+                    </div>
+                `;
+            }
+            
             let detailsHtml = `
                 <div class="mb-4">
                     <div class="text-sm text-gray-600">Order ID</div>
@@ -617,6 +663,8 @@
                     <div class="text-sm text-gray-600">Created</div>
                     <div class="font-semibold">${date}</div>
                 </div>
+                
+                ${itemsHtml}
                 
                 <div class="mb-4">
                     <div class="text-sm text-gray-600">Total Amount</div>
@@ -794,8 +842,10 @@
                         paperType,
                         width,
                         height,
+                        size: `${width}x${height}`,
                         quantity,
                         pricePerUnit: pricePerSqft,
+                        price: subtotal,
                         subtotal
                     });
                     
